@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cushing, ME Tide Chart</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌊 Cushing, ME Tides</h1>
+            <p class="location">Penobscot Bay Area</p>
+        </header>
+        
+        <main>
+            <div class="current-time">
+                <h2 id="current-time"></h2>
+            </div>
+            
+            <div class="next-tide">
+                <div class="tide-info">
+                    <h3>Next Tide</h3>
+                    <div id="next-tide-type" class="tide-type"></div>
+                    <div id="next-tide-time" class="tide-time"></div>
+                    <div id="countdown" class="countdown"></div>
+                </div>
+            </div>
+            
+            <div class="tide-chart">
+                <h3>Today's Tides</h3>
+                <div id="todays-tides" class="tides-list"></div>
+            </div>
+            
+            <div class="loading" id="loading">
+                Loading tide data...
+            </div>
+            
+            <div class="error" id="error" style="display: none;">
+                Unable to load tide data. Please check your connection.
+            </div>
+        </main>
+        
+        <footer>
+            <p>Data from NOAA Portland, ME Station</p>
+            <button id="refresh-btn">🔄 Refresh</button>
+        </footer>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>
