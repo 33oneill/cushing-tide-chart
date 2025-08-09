@@ -3,7 +3,9 @@ class TideApp {
         this.stationId = '8418150'; // Portland, ME station (closest to Cushing)
         this.apiBase = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter';
         this.tideData = [];
+        this.hourlyData = [];
         this.countdownInterval = null;
+        this.tideChart = null;
         
         this.init();
     }
@@ -53,21 +55,35 @@ class TideApp {
             const beginDate = this.formatDate(today);
             const endDate = this.formatDate(tomorrow);
             
-            const url = `${this.apiBase}?product=predictions&application=NOS.COOPS.TAC.WL&begin_date=${beginDate}&end_date=${endDate}&datum=MLLW&station=${this.stationId}&time_zone=lst_ldt&units=english&interval=hilo&format=json`;
+            // Fetch high/low tide data
+            const hiloUrl = `${this.apiBase}?product=predictions&application=NOS.COOPS.TAC.WL&begin_date=${beginDate}&end_date=${endDate}&datum=MLLW&station=${this.stationId}&time_zone=lst_ldt&units=english&interval=hilo&format=json`;
             
-            const response = await fetch(url);
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+            // Fetch hourly data for chart
+            const hourlyUrl = `${this.apiBase}?product=predictions&application=NOS.COOPS.TAC.WL&begin_date=${beginDate}&end_date=${endDate}&datum=MLLW&station=${this.stationId}&time_zone=lst_ldt&units=english&interval=h&format=json`;
+            
+            const [hiloResponse, hourlyResponse] = await Promise.all([
+                fetch(hiloUrl),
+                fetch(hourlyUrl)
+            ]);
+            
+            if (!hiloResponse.ok || !hourlyResponse.ok) {
+                throw new Error(`HTTP error! status: ${hiloResponse.status || hourlyResponse.status}`);
             }
             
-            const data = await response.json();
+            const [hiloData, hourlyData] = await Promise.all([
+                hiloResponse.json(),
+                hourlyResponse.json()
+            ]);
             
-            if (data.predictions && data.predictions.length > 0) {
-                this.tideData = data.predictions;
+            if (hiloData.predictions && hiloData.predictions.length > 0) {
+                this.tideData = hiloData.predictions;
                 this.displayTideData();
                 this.startCountdown();
-            } else {
-                throw new Error('No tide data available');
+            }
+            
+            if (hourlyData.predictions && hourlyData.predictions.length > 0) {
+                this.hourlyData = hourlyData.predictions;
+                this.createTideChart();
             }
             
         } catch (err) {
@@ -186,6 +202,144 @@ class TideApp {
         }
         
         document.getElementById('countdown').textContent = countdownText;
+    }
+    
+    createTideChart() {
+        const ctx = document.getElementById('tideChart').getContext('2d');
+        
+        // Destroy existing chart if it exists
+        if (this.tideChart) {
+            this.tideChart.destroy();
+        }
+        
+        // Filter today's hourly data
+        const now = new Date();
+        const today = now.toDateString();
+        
+        const todaysHourlyData = this.hourlyData.filter(point => {
+            const pointDate = new Date(point.t);
+            return pointDate.toDateString() === today;
+        });
+        
+        // Prepare chart data
+        const labels = todaysHourlyData.map(point => {
+            const time = new Date(point.t);
+            return time.toLocaleTimeString('en-US', { 
+                hour: 'numeric', 
+                hour12: true 
+            });
+        });
+        
+        const heights = todaysHourlyData.map(point => parseFloat(point.v));
+        
+        // Get high/low points for annotations
+        const todaysHighLow = this.tideData.filter(tide => {
+            const tideDate = new Date(tide.t);
+            return tideDate.toDateString() === today;
+        });
+        
+        this.tideChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Tide Height (ft)',
+                    data: heights,
+                    borderColor: '#4fc3f7',
+                    backgroundColor: 'rgba(79, 195, 247, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 0,
+                    pointHoverRadius: 6,
+                    pointHoverBackgroundColor: '#4fc3f7',
+                    pointHoverBorderColor: '#ffffff',
+                    pointHoverBorderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                        titleColor: '#ffffff',
+                        bodyColor: '#ffffff',
+                        borderColor: '#4fc3f7',
+                        borderWidth: 1,
+                        displayColors: false,
+                        callbacks: {
+                            label: function(context) {
+                                return `${context.parsed.y.toFixed(1)} ft`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)',
+                            drawBorder: false
+                        },
+                        ticks: {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            maxTicksLimit: 8
+                        }
+                    },
+                    y: {
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)',
+                            drawBorder: false
+                        },
+                        ticks: {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            callback: function(value) {
+                                return value.toFixed(1) + ' ft';
+                            }
+                        }
+                    }
+                },
+                interaction: {
+                    intersect: false,
+                    mode: 'index'
+                }
+            }
+        });
+        
+        // Add current time indicator
+        this.addCurrentTimeIndicator();
+    }
+    
+    addCurrentTimeIndicator() {
+        if (!this.tideChart) return;
+        
+        const now = new Date();
+        const currentHour = now.getHours();
+        
+        // Find the closest data point to current time
+        let closestIndex = 0;
+        this.hourlyData.forEach((point, index) => {
+            const pointTime = new Date(point.t);
+            if (Math.abs(pointTime.getHours() - currentHour) < 
+                Math.abs(new Date(this.hourlyData[closestIndex].t).getHours() - currentHour)) {
+                closestIndex = index;
+            }
+        });
+        
+        // Add a vertical line at current time (this would require additional Chart.js plugins)
+        // For now, we'll highlight the current time point
+        if (this.tideChart.data.datasets[0]) {
+            this.tideChart.data.datasets[0].pointRadius = this.tideChart.data.labels.map((_, index) => 
+                index === closestIndex ? 5 : 0
+            );
+            this.tideChart.data.datasets[0].pointBackgroundColor = this.tideChart.data.labels.map((_, index) => 
+                index === closestIndex ? '#00e676' : '#4fc3f7'
+            );
+            this.tideChart.update('none');
+        }
     }
 }
 

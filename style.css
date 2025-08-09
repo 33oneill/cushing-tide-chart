@@ -104,6 +104,20 @@ header h1 {
     margin-bottom: 30px;
 }
 
+.chart-container {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 20px;
+    backdrop-filter: blur(5px);
+}
+
+#tideChart {
+    max-height: 300px;
+    width: 100% !important;
+    height: 300px !important;
+}
+
 .tide-chart h3 {
     font-size: 1.2rem;
     margin-bottom: 15px;
